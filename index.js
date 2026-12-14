@@ -12,12 +12,13 @@ const PAPERS = {
     a3:       { label: 'A3',      ratio: 297 / 420 },
     a4:       { label: 'A4',      ratio: 210 / 297 },
     letter:   { label: 'Letter',  ratio: 8.5 / 11 },
-    original: { label: 'original', ratio: 1 }
+    original: { label: 'original (cropped)', ratio: 1 }
 };
 const PAPER_KEYS = Object.keys(PAPERS);
 const PAPER_KEY = 'drift-paper';
 let SH = CS;      // sheet height
 let OY = 0;       // vertical offset of the square piece on the sheet
+let lastPaper = null;
 
 // --- title: plotted in a single-line font as its own pass (ported from the redaction plotter) ---
 // Its SVG layer is stroked #aaaaaa so the Plot and Serial Plot pop-ups treat it as the title pass;
@@ -171,7 +172,16 @@ function titleStrokes() {
 }
 
 function applyPaper() {
-    SH = Math.max(CS, Math.round(CS / PAPERS[PAPER_KEYS[ui.paper]].ratio));
+    const key = PAPER_KEYS[ui.paper];
+    // 'original' is the tight crop: the same PAD margin on all four sides, so there is no room
+    // for the title. It turns the title off there, and back to how it was on any other paper.
+    if (key !== lastPaper) {
+        if (key === 'original') { title.showElsewhere = title.show; title.show = false; }
+        else if (lastPaper === 'original') title.show = title.showElsewhere !== undefined ? title.showElsewhere : true;
+        lastPaper = key;
+        syncTitleControls();
+    }
+    SH = Math.max(CS, Math.round(CS / PAPERS[key].ratio));
     OY = Math.round((SH - CS) / 2);
     if (typeof width !== 'undefined' && width && height !== SH) resizeCanvas(CS, SH);
     try { localStorage.setItem(PAPER_KEY, PAPER_KEYS[ui.paper]); } catch (e) { /* private mode */ }
@@ -686,12 +696,14 @@ function writePresets(p) {
 function getPreset() {
     const settings = {};
     for (const def of CONTROL_DEFS) if (def.key !== 'paper') settings[def.key] = def.opts[ui[def.key]];
-    return { seed: state.masterSeed, paper: PAPER_KEYS[ui.paper], settings, title: { ...title } };
+    const { showElsewhere, ...t } = title;
+    return { seed: state.masterSeed, paper: PAPER_KEYS[ui.paper], settings, title: t };
 }
 
 function applyPreset(p) {
     if (!p || typeof p !== 'object') return false;
     if (p.paper && PAPERS[p.paper]) ui.paper = PAPER_KEYS.indexOf(p.paper);
+    if (p.title) { lastPaper = PAPER_KEYS[ui.paper]; title.showElsewhere = undefined; }   // the preset's own title settings win
     for (const def of CONTROL_DEFS) {
         const v = p.settings && p.settings[def.key];
         const i = def.opts.indexOf(v);
