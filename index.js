@@ -578,7 +578,7 @@ function renderAll() {
 
 function syncControlButtons() {
     for (const def of CONTROL_DEFS) {
-        if (ctrlButtons[def.key]) ctrlButtons[def.key].textContent = def.opts[ui[def.key]];
+        if (ctrlButtons[def.key]) ctrlButtons[def.key].value = String(ui[def.key]);
     }
 }
 
@@ -599,12 +599,13 @@ function setupControls() {
         const lab = document.createElement('span');
         lab.className = 'ctrl-name';
         lab.textContent = def.label;
-        const btn = document.createElement('button');
-        btn.className = 'ctrl-val';
-        btn.textContent = def.opts[ui[def.key]];
-        btn.addEventListener('click', () => {
-            ui[def.key] = (ui[def.key] + 1) % def.opts.length;
-            btn.textContent = def.opts[ui[def.key]];
+        const btn = document.createElement('select');   // a dropdown of the setting's options
+        btn.className = 'ctrl-val ctrl-select';
+        btn.setAttribute('aria-label', def.label);
+        def.opts.forEach((o, i) => btn.add(new Option(o, String(i))));
+        btn.value = String(ui[def.key]);
+        btn.addEventListener('change', () => {
+            ui[def.key] = +btn.value;
             regenerate(false);
         });
         ctrlButtons[def.key] = btn;
@@ -640,16 +641,17 @@ function setupTitleControls() {
         panel.appendChild(r);
         return r;
     };
-    const showBtn = document.createElement('button');
-    showBtn.className = 'ctrl-val';
-    showBtn.addEventListener('click', () => { title.show = !title.show; syncTitleControls(); renderAll(); });
+    const showBtn = document.createElement('select');
+    showBtn.className = 'ctrl-val ctrl-select';
+    showBtn.setAttribute('aria-label', 'Show title');
+    showBtn.add(new Option('On', 'on')); showBtn.add(new Option('Off', 'off'));
+    showBtn.addEventListener('change', () => { title.show = showBtn.value === 'on'; syncTitleControls(); renderAll(); });
     row('Show', showBtn);
-    const fontBtn = document.createElement('button');
-    fontBtn.className = 'ctrl-val';
-    fontBtn.addEventListener('click', () => {
-        const i = TITLE_FONTS.findIndex(f => f.id === title.font);
-        loadTitleFont(TITLE_FONTS[(i + 1) % TITLE_FONTS.length].id);
-    });
+    const fontBtn = document.createElement('select');
+    fontBtn.className = 'ctrl-val ctrl-select';
+    fontBtn.setAttribute('aria-label', 'Title font');
+    TITLE_FONTS.forEach(f => fontBtn.add(new Option(f.label, f.id)));
+    fontBtn.addEventListener('change', () => loadTitleFont(fontBtn.value));
     row('Font', fontBtn);
     const slider = (label, key, min, max, step, unit) => {
         const wrap = document.createElement('span');
@@ -673,8 +675,8 @@ function setupTitleControls() {
 
 function syncTitleControls() {
     if (!titleCtrl.showBtn) return;
-    titleCtrl.showBtn.textContent = title.show ? 'On' : 'Off';
-    titleCtrl.fontBtn.textContent = (TITLE_FONTS.find(f => f.id === title.font) || TITLE_FONTS[0]).label;
+    titleCtrl.showBtn.value = title.show ? 'on' : 'off';
+    titleCtrl.fontBtn.value = title.font;
     for (const [c, key] of [[titleCtrl.size, 'sizeMm'], [titleCtrl.bottom, 'fromBottom']]) {
         c.input.value = title[key];
         c.val.textContent = title[key] + c.unit;
